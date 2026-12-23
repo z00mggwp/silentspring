@@ -14,6 +14,10 @@ final class Truth {
         works.put(name, TransactionSynchronizationManager.isActualTransactionActive());
     }
 
+    static void noTx(String name) {
+        works.put(name, !TransactionSynchronizationManager.isActualTransactionActive());
+    }
+
     static void ownTx(String name) {
         String now = TransactionSynchronizationManager.getCurrentTransactionName();
         works.put(name, now != null && now.endsWith("." + name));

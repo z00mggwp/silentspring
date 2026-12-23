@@ -20,7 +20,7 @@ public class App {
         Truth.caller = Thread.currentThread();
         Shop shop = context.getBean(Shop.class);
         shop.outside(); shop.notPublic(); shop.callsItself(); shop.outer(); shop.order(); shop.callsHidden(); shop.sealed();
-        shop.loops(); shop.throughProxy(); shop.callsCustom(); shop.branches(shop);
+        shop.loops(); shop.throughProxy(); shop.callsCustom(); shop.branches(shop); shop.checks(); shop.pauses();
         context.getBean(ByHand.class).run();
         WholeClass whole = context.getBean(WholeClass.class);
         whole.first(); whole.fromPackage();

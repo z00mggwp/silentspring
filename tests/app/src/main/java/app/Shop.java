@@ -29,6 +29,12 @@ class Shop {
     @Transactional public void order() { Truth.tx("order"); ownLog(); }
     @Transactional(propagation = Propagation.REQUIRES_NEW) public void ownLog() { Truth.ownTx("ownLog"); }
 
+    @Transactional(propagation = Propagation.NEVER) public void checks() { withoutOne(); needsOne(); }
+    @Transactional(propagation = Propagation.NEVER) public void withoutOne() { Truth.noTx("withoutOne"); }
+    @Transactional(readOnly = true) public void needsOne() { Truth.tx("needsOne"); }
+    @Transactional public void pauses() { paused(); }
+    @Transactional(propagation = Propagation.NOT_SUPPORTED) public void paused() { Truth.noTx("paused"); }
+
     public void callsHidden() { hidden(); }
     @Transactional private void hidden() { Truth.tx("hidden"); }
     @Transactional public final void sealed() { Truth.tx("sealed"); }

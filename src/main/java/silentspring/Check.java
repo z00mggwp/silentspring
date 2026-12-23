@@ -99,14 +99,16 @@ final class Check {
                 if (kind == Kind.TRANSACTIONAL) {
                     // Somebody started a transaction with a TransactionTemplate here
                     if (byHand) continue;
+                    String own = propagation(wanted);
+                    // Without a transaction around it, these have nothing to do
+                    if (Set.of("NEVER", "SUPPORTS").contains(own) || own.equals("NOT_SUPPORTED") && !inside.contains(call.from)) continue;
                     if (inside.contains(call.from)) {
-                        String own = own(wanted);
-                        if (own == null) continue;
-                        more = ". " + own + " needs a transaction of its own, it gets the one of the caller";
+                        if (!Set.of("REQUIRES_NEW", "NESTED", "NOT_SUPPORTED").contains(own)) continue;
+                        more = ". It asks for " + own + ", but it gets the transaction of the caller";
                     }
                 }
                 if (!told.add(call.line + call.to)) continue;
-                findings.add(new Finding(file(node), call.line, target.name + "() " + (more.isEmpty() ? kind.effect : "does not get its own transaction"),
+                findings.add(new Finding(file(node), call.line, target.name + "() " + (more.isEmpty() ? kind.effect : "runs in the transaction of its caller"),
                         "Called on the same object, so " + name(wanted) + " is skipped" + more,
                         "Move " + target.name + "() to another bean, or call it through one"));
             }
@@ -151,7 +153,8 @@ final class Check {
     private static Set<String> inside(List<Call> calls, Map<String, Map<Kind, AnnotationNode>> kinds, Map<String, MethodNode> methods) {
         Set<String> inside = new HashSet<>();
         methods.forEach((key, method) -> {
-            boolean own = kinds.get(key).containsKey(Kind.TRANSACTIONAL) && (method.access & (Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_FINAL)) == 0;
+            AnnotationNode annotation = kinds.get(key).get(Kind.TRANSACTIONAL);
+            boolean own = annotation != null && !Set.of("NEVER", "SUPPORTS", "NOT_SUPPORTED").contains(propagation(annotation)) && (method.access & (Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_FINAL)) == 0;
             boolean called = (method.access & Opcodes.ACC_PRIVATE) != 0 && calls.stream().anyMatch(c -> c.to.equals(key));
             if (own || called) inside.add(key);
         });
@@ -226,13 +229,12 @@ final class Check {
         return false;
     }
 
-    /** REQUIRES_NEW and the like, if the method asks for it. */
-    private static String own(AnnotationNode annotation) {
-        if (annotation.values == null) return null;
+    private static String propagation(AnnotationNode annotation) {
+        if (annotation.values == null) return "REQUIRED";
         for (int i = 0; i < annotation.values.size(); i += 2) {
-            if (annotation.values.get(i + 1) instanceof String[] value && Set.of("REQUIRES_NEW", "NESTED", "NOT_SUPPORTED", "NEVER").contains(value[1])) return value[1];
+            if (annotation.values.get(i + 1) instanceof String[] value && value[0].matches(".*/(Propagation|Transactional\\$TxType);")) return value[1];
         }
-        return null;
+        return "REQUIRED";
     }
 
     private static int first(MethodNode method) {

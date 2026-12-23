@@ -70,7 +70,8 @@ final class Check {
             methods.put(key, method);
             misplaced(node, method, direct);
             Map<Kind, AnnotationNode> all = new TreeMap<>(direct);
-            boolean open = (method.access & Opcodes.ACC_PUBLIC) != 0 && (method.access & (Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC)) == 0;
+            // Since Spring 6, methods that are not public count as well
+            boolean open = (method.access & (Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC)) == 0;
             if (open && !method.name.startsWith("<")) onClass.forEach((k, a) -> { if (!woven.contains(k)) all.putIfAbsent(k, a); });
             kinds.put(key, all);
         }
@@ -78,6 +79,13 @@ final class Check {
 
         List<Call> calls = new ArrayList<>();
         for (MethodNode method : node.methods) calls.addAll(calls(node, method, methods));
+        // Nobody calls these, so what they call does not matter
+        Set<String> called = new HashSet<>();
+        for (Call call : calls) called.add(call.to);
+        calls.removeIf(call -> {
+            MethodNode from = methods.get(call.from);
+            return (from.access & Opcodes.ACC_PRIVATE) != 0 && from.visibleAnnotations == null && !called.contains(call.from);
+        });
         boolean byHand = byHand(node);
 
         for (Kind kind : Kind.values()) {

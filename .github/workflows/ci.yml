@@ -14,3 +14,24 @@ jobs:
         with: { distribution: temurin, java-version: '21', cache: maven, cache-dependency-path: '**/pom.xml' }
       - run: mvn -q -B package && ls -la target/silentspring.jar
       - run: bash tests/truth.sh ${{ matrix.spring }}
+  real:
+    name: real programs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21', cache: maven, cache-dependency-path: '**/pom.xml' }
+      - run: mvn -q -B package
+      - run: |
+          mkdir jars; cd jars
+          get() {
+            local base=https://repo1.maven.org/maven2/${1//.//}/$2
+            local v; v=$(curl -sSf $base/maven-metadata.xml | sed -n 's|.*<release>\(.*\)</release>.*|\1|p')
+            curl -sSf -o $2-$v.jar $base/$v/$2-$v.jar || echo "no $2 $v"
+          }
+          get org.flowable flowable-ui-idm-logic & get com.alibaba.nacos nacos-config & get org.apache.shenyu shenyu-admin &
+          get org.apache.dolphinscheduler dolphinscheduler-api & get org.apache.streampark streampark-console-service_2.12 &
+          get org.openmrs.api openmrs-api & get org.apache.inlong manager-service & get org.apache.linkis linkis-metadata &
+          get org.broadleafcommerce broadleaf-framework & get org.hisp.dhis dhis-service-core & get ca.uhn.hapi.fhir hapi-fhir-jpaserver-base & wait
+          for j in *.jar; do echo "REAL == $j"; java -jar ../target/silentspring.jar $j > out.txt || true; tail -1 out.txt | sed 's/^/REAL /'; head -48 out.txt | sed 's/^/REAL /'; done
+        shell: bash

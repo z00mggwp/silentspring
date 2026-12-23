@@ -35,3 +35,18 @@ jobs:
           get org.broadleafcommerce broadleaf-framework & get org.hisp.dhis dhis-service-core & get ca.uhn.hapi.fhir hapi-fhir-jpaserver-base & wait
           for j in *.jar; do echo "REAL == $j"; java -jar ../target/silentspring.jar $j > out.txt || true; tail -1 out.txt | sed 's/^/REAL /'; head -48 out.txt | sed 's/^/REAL /'; done
         shell: bash
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [truth, real]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          mvn -q -B package
+          test "$(java -jar target/silentspring.jar --version)" = "silentspring ${GITHUB_REF_NAME#v}"
+          cd target; sha256sum silentspring.jar > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" silentspring.jar SHA256SUMS --title "$GITHUB_REF_NAME" --notes "See [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/main/CHANGELOG.md)."

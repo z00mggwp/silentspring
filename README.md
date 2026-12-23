@@ -1,3 +1,5 @@
+> **Note:** This project is no longer actively developed. The code and releases stay available.
+
 # silentspring
 
 `@Transactional`, `@Async`, `@Cacheable`, `@Retryable` and `@PreAuthorize` can do nothing at all in a Spring application, and nobody tells you. silentspring finds those places in your compiled classes.

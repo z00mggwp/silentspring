@@ -1,0 +1,16 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  truth:
+    name: Spring Boot ${{ matrix.spring }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        spring: ['3.2.12', '3.4.12', '3.5.8']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21', cache: maven, cache-dependency-path: '**/pom.xml' }
+      - run: mvn -q -B package && ls -la target/silentspring.jar
+      - run: bash tests/truth.sh ${{ matrix.spring }}
